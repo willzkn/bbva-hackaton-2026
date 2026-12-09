@@ -6,7 +6,7 @@ del repositorio del reto.
 ## Repositorio y entrega
 
 **¿Puedo hacer un fork del repositorio del reto?**
-No. Crea un repositorio privado propio y sube allí el contenido, como indica el [manual](README.md).
+No. Crea un repositorio privado propio y sube allí el contenido, como indica el [manual](MANUAL_CANDIDATO.md).
 
 **¿Qué rama se evalúa?**
 La rama `main` de tu repositorio, tal como esté subida (`git push`) a las 07:00 (hora de Lima) del martes 20 de

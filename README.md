@@ -1,95 +1,67 @@
-# Manual del candidato
+# BBVA Hackathon 2026 · Estrategia de despacho de tarjetas
 
-Prueba técnica: mejora de la entrega de tarjetas.
+Mi solución a la prueba técnica del **BBVA Hackathon 2026**: mejorar la estrategia que decide con qué transportista y cuándo se despacha cada tarjeta bancaria, sobre un simulador de eventos que mide coste, tiempo de entrega y satisfacción.
 
-## 1. Qué es
+## Resultado
 
-- Una prueba técnica individual: mejorarás la estrategia que despacha tarjetas bancarias con varios transportistas.
-- Este repositorio contiene todo lo necesario:
-  - [`PRUEBA_TECNICA.md`](PRUEBA_TECNICA.md): el ejercicio, cómo ejecutarlo y qué contiene la entrega.
-  - [`REGLAS_PUBLICAS.md`](REGLAS_PUBLICAS.md): las reglas de negocio y la referencia del simulador.
-  - [`EVALUACION.md`](EVALUACION.md): los requisitos y el cálculo de la nota.
-  - [`FAQ.md`](FAQ.md): las preguntas frecuentes.
+La estrategia inicial (round-robin, una tarjeta por lote) **no cumplía los requisitos**. La final los cumple y mejora en todas las métricas puntuadas en los dos escenarios públicos:
 
-## 2. Fechas
+| Métrica | 5k inicial | 5k final | 150k inicial | 150k final |
+|---|---:|---:|---:|---:|
+| Infracciones de retención | 42 | **0** | 837 | **0** |
+| Tarjetas sin resolver | 16 | **0** | 168 | **0** |
+| Incumplimiento SLA | 0,66 % | **0,24 %** | 0,578 % | **0,437 %** |
+| Satisfacción (RCP) | 9,869 | **9,962** | 9,876 | **9,924** |
+| Coste total (céntimos) | 4.443.213 | **4.248.872** | 138.126.792 | **127.513.811** |
+| Tiempo medio (min) | 230,6 | **191,0** | 225,6 | **188,5** |
+| Rechazos de despacho | 9.901 | **0** | 207.353 | **0** |
+| Memoria pico (MiB) | 27,9 | 25,5 | 110,9 | **25,1** |
 
-- Publicación: jueves 15 de octubre de 2026.
-- Cierre: lunes 19 de octubre de 2026 a las 22:00 (hora de Lima).
-- Se evalúa la rama `main` de tu repositorio tal como esté subida (`git push`) a las 07:00 (hora de Lima) del martes
-  20 de octubre. Lo que subas después no se tiene en cuenta.
+También se probó en escenarios de estrés (pico ×3, zonas rurales con festivos, flota mínima): en todos bajan a cero las infracciones y las tarjetas sin resolver.
 
-## 3. Identificación
+## Cómo funciona
 
-- Te identificamos por tu nombre completo y el correo con el que te inscribiste en Genoma.
-- Indícalos en `submission/submission_manifest.json`: el nombre en `candidate_name` y el correo en `candidate`.
+Cada tarjeta se asigna al transportista con menor puntuación:
 
-## 4. Cómo empezar
+```text
+puntuación = coste_del_lote / tarjetas + LAMBDA × minutos_esperados
+minutos_esperados = recogida + trayecto + P(fallo) × (1.440 + recogida + trayecto)
+```
 
-1. Crea en tu cuenta de GitHub un repositorio privado y vacío, sin README, `.gitignore` ni licencia.
-2. Clona el repositorio del reto:
-   `git clone https://github.com/bbvaHackaton2026/BBVA-Hackaton-2026.git`
-3. Entra en la carpeta `BBVA-Hackaton-2026` y apunta `origin` a tu repositorio:
-   `git remote set-url origin https://github.com/<tu-usuario>/<tu-repositorio>.git`
-4. Sube el contenido: `git push -u origin main`.
-5. En tu repositorio, en Settings → Collaborators, añade la cuenta `bbvaHackaton2026`. Es obligatorio: sin ese acceso
-   no podemos ver ni evaluar tu entrega.
-6. Comprueba que todo funciona. Necesitas Git y Python 3.11 o superior. Desde la raíz del repositorio:
-   - `python run.py`
-   - `python run_150k.py`
-   - `python -m unittest discover -s tests -v`
+- **Coste exacto** del motor (tarifa, recargo de zona, noche, festivos) y **probabilidad de fallo** que combina ruta inaccesible, ausencia del cliente y fallo operativo.
+- **Despacho inmediato** al llegar las tarjetas, sin esperar al siguiente tick.
+- **Agrupación por destino:** si un destino acaba de recibir una tarjeta, las siguientes esperan hasta 15 minutos para viajar juntas (−4 % de coste sin empeorar el tiempo).
+- **Retención estricta de 45 minutos** reproduciendo el instante exacto de auditoría del motor.
+- **Modelo local de la flota** para no pedir unidades ocupadas: 0 rechazos.
+- **Upgrades mensuales** (unidades extra y turnos rápidos) según la congestión medida en el periodo anterior.
 
-## 5. Cómo trabajar
+El análisis completo, la calibración de parámetros, las alternativas descartadas y las limitaciones están en [`submission/STRATEGY.md`](submission/STRATEGY.md).
 
-- Tu repositorio debe ser privado durante toda la prueba.
-- No hagas fork del repositorio del reto ni abras pull requests contra él.
-- Puedes usar otras ramas, pero solo se evalúa `main`.
-- Haz commits y súbelos con frecuencia.
-- Solo se ejecuta `submission/candidate_strategy.py`. El `candidate_strategy.py` de la raíz, que usan `run.py` y las
-  pruebas, no se evalúa: antes del cierre, copia la versión final a `submission/`.
-- Los cambios en el motor, las interfaces o los datos no forman parte de la solución.
+## Ejecutar
 
-## 6. Qué entregar
+Requisitos: Python 3.11 o superior (sin dependencias externas).
 
-En la raíz de tu repositorio, en la rama `main`, una carpeta `submission/` con:
+```bash
+python run.py                              # escenario público de 5.000 tarjetas
+python run_150k.py                         # escenario de 150.000 tarjetas
+python -m unittest discover -s tests -v    # pruebas
+```
 
-- `candidate_strategy.py`: tu solución, en su versión final.
-- `generated_artifacts/`: pruebas, scripts y prototipos que hayas creado. Si está vacía, deja un archivo `.gitkeep`.
-- `ai_conversations/`: las conversaciones completas con IA, incluidos los intentos fallidos.
-- `STRATEGY.md`: qué cambiaste y por qué, qué mediste y qué limitaciones quedan. Hasta 2.500 palabras.
-- `submission_manifest.json`: inventario de archivos y herramientas, con tu nombre en `candidate_name` y tu correo en
-  `candidate`.
+> De las 11 pruebas, 10 pasan. `test_starter_completes_the_public_happy_path` es una prueba del reto escrita para la estrategia inicial: revisa el atributo `pending`, que la estrategia final ya no usa porque guarda los envíos agrupados por lote.
 
-El detalle de cada elemento está en [`PRUEBA_TECNICA.md`](PRUEBA_TECNICA.md).
+## Estructura
 
-## 7. Uso de IA
+```
+submission/
+├── candidate_strategy.py   Solución final
+├── STRATEGY.md             Informe técnico
+├── generated_artifacts/    Scripts de análisis y prototipos
+└── ai_conversations/       Conversaciones con IA usadas durante la prueba
+candidate_strategy.py       Copia de trabajo usada por run.py y las pruebas
+engine/, interfaces.py      Simulador y contratos del reto (no modificados)
+scenarios/, data/           Escenarios públicos
+tests/                      Pruebas de la estrategia
+MANUAL_CANDIDATO.md         Enunciado original del reto
+```
 
-- Puedes apoyarte en herramientas de IA.
-- Guarda las conversaciones en `submission/ai_conversations/` y declara las ayudas en `STRATEGY.md`.
-- Eres responsable de revisar, comprender y justificar lo que entregas.
-
-## 8. Cómo se evalúa
-
-- La evaluación es automática: se ejecuta tu estrategia en escenarios distintos de los ejemplos del repositorio.
-- Los requisitos, el tiempo máximo por escenario, el equipo de evaluación y la puntuación están en
-  [`EVALUACION.md`](EVALUACION.md).
-
-## 9. Preguntas
-
-- Escribe a `bbva-hackaton-2026.group@bbva.com`.
-- Antes de preguntar, revisa [`FAQ.md`](FAQ.md): se actualiza con las consultas recibidas.
-- Puedes preguntar por:
-  - aclaraciones del enunciado o de las reglas publicadas;
-  - problemas técnicos del repositorio, indicando los pasos y el error;
-  - el proceso: fechas, repositorio y entrega.
-- No se responden preguntas sobre la solución, la puntuación ni los escenarios de evaluación. No incluyas tu código
-  en las preguntas.
-- Ejemplos de preguntas válidas:
-  - «Al ejecutar `python run.py` obtengo este error: […]. ¿Qué puedo revisar?»
-  - «Si no tengo scripts adicionales, ¿qué pongo en `generated_artifacts/`?»
-  - «¿Se evalúa solo la rama `main` de mi repositorio?»
-
-## 10. Trabajo individual
-
-- La prueba es individual.
-- No compartas tu solución con otros participantes ni la publiques mientras la convocatoria esté abierta.
-- Las reglas de autoría y copia están en [`EVALUACION.md`](EVALUACION.md).
+Los archivos del simulador, las reglas ([`REGLAS_PUBLICAS.md`](REGLAS_PUBLICAS.md)), la evaluación ([`EVALUACION.md`](EVALUACION.md)) y el enunciado ([`PRUEBA_TECNICA.md`](PRUEBA_TECNICA.md)) son material del reto organizado por BBVA.
